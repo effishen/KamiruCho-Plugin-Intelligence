@@ -25,15 +25,20 @@ SETS = {
 }
 SINGULAR = {variant: label for label, words in SETS.items() for variant in [label, *words.split()]}
 ARTICLES = set("""
-does did was were has had have also same again well yesterday it them this that they there he she their his her in by i we you a is are any earlier later
-at on under from these those the near above behind front of show find search look for through footage here me us please
-when where how what who which last first latest time again now recent recently just then most minutes seconds hours days before
-after yesterday today morning afternoon evening tonight since past within during until currently about happened been there recorded
-seen see visible latest can could will would my go went gone lost appeared left leave enter arrived disappeared vanished appear moved
-move change happened changed stayed remains remain stays went away same similar like picture image reference photo still objects object
-count many much all every or and an to around camera cameras live outside inside between detected spot check view watching watch dont
-if stays staying sitting sits present longer than happens occurs once every notify alert tell record trigger recording send weekdays disappear vanish arrive happen occur return visits recently
-weekends weekend weekday daily on always set make create rule whenever stays should include also add instead use only from with seconds
+a about above activity add after afternoon again alert all also always an and any anything appear
+appeared are around arrive arrived at available away been before behind between by camera cameras
+can change changed check could count create currently daily days describe detect detected did
+disappear disappeared do does dont during earlier enter evening every everything explain find first
+footage for found from front go going gone had happen happened happening happens has have he her
+here his hours how i if image in include inside instead is it just last later latest leave left like
+live longer look looking looks lost make many me mean minutes morning most move moved much my near
+notify now object objects occur occurring occurs of on once only or outside past photo picture
+please present recent recently record recorded recording reference remain remains return right rule
+same scene search seconds see seeing seen send set she should show showing similar since sits
+sitting situation spot spotted stayed staying stays still summarise summarize tell than that the
+their them then there these they this those through time to today tonight trigger under until us use
+vanish vanished view visible visits was watch watching we weekday weekdays weekend weekends went
+were what when whenever where which who will with within would yesterday you
 """.split()) | set(NUMBERS)
 CLOCK = r"([01]?\d|2[0-3])(?::([0-5]\d))\s*(am|pm)?\b"
 
