@@ -1,0 +1,58 @@
+{
+  "id": "effishen.intelligence",
+  "publisher": "effishen",
+  "packageType": "plugin",
+  "version": "0.1.0-dev.1",
+  "apiMin": 1,
+  "apiMax": 1,
+  "platforms": [
+    "linux-x86_64",
+    "linux-aarch64"
+  ],
+  "dependencies": [
+    "Python 3.11 or later, Bubblewrap and libseccomp",
+    "Vision for local indexed search",
+    "Optional private model server for additional interpretation"
+  ],
+  "capabilities": [
+    "observations.read",
+    "rules.propose",
+    "model.prompt",
+    "frames.still"
+  ],
+  "resources": {
+    "memoryMiB": 96,
+    "cpuPercent": 25
+  },
+  "entryPoint": "worker.py",
+  "configuration": {
+    "hours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2160,
+      "default": 48,
+      "label": "Default search period (hours)"
+    },
+    "similarity": {
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 100,
+      "default": 68,
+      "label": "Minimum reference similarity (%)"
+    },
+    "results": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "default": 12,
+      "label": "Results per answer"
+    }
+  },
+  "gui": [
+    {
+      "view": "page",
+      "label": "Intelligence"
+    }
+  ],
+  "updateSource": "https://github.com/effishen/KamiruCho-Plugin-Intelligence"
+}
