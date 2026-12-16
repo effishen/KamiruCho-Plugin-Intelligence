@@ -4,14 +4,14 @@ Search activity, inspect footage, test rules and review alerts in [KamiruCho](ht
 
 ## Get started
 
-1. Use Core 0.1.0-dev.22 or later. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
+1. Update Core to 0.1.0-dev.24 or later before installing this version. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
 2. Open **Settings → Plugins** as an administrator. Find the signed package under **Discover** or choose the release file under **Add**. Review the publisher and permissions and install it.
 3. Select **Set up Intelligence**. Choose **Local recordings only** or **Include archives**, then **Enable Intelligence**. Under **Intelligence → Coverage**, clear the checkbox for each camera you want to exclude. The same choice applies to live analysis, local recordings, archive searches and rules. New cameras are included automatically.
 4. Use [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) 0.1.0-dev.8 or later for automatic indexing of saved clips. Live analysis and alerts can run independently.
 
 The default live sampling rate is one frame per second. A missing or invalid object model leaves change detection available. Choose **Changes only** to switch off object detection. Restart Intelligence in **Settings → Plugins** to pick up a newly prepared model.
 
-Use **Intelligence → Coverage → Manage plugin** in Core 0.1.0-dev.23 or later to open **Settings → Plugins → Intelligence**. Select **Disable** and confirm **Disable Intelligence** to keep it off across restarts. Existing results, camera choices and recordings remain. **Stop** lasts until you restart the plugin or Core. To uninstall, use **Remove extension** and review which data will be kept or deleted.
+Use **Intelligence → Coverage → Manage plugin** to open **Settings → Plugins → Intelligence**. Select **Disable** and confirm **Disable Intelligence** to keep it off across restarts. Existing results, camera choices and recordings remain. **Stop** lasts until you restart the plugin or Core. To uninstall, use **Remove extension** and review which data will be kept or deleted.
 
 ## Recording coverage
 
@@ -24,9 +24,17 @@ Open **Intelligence → Coverage** to see how many eligible clips have been samp
 
 ## Search
 
-Choose an optional camera, area, date range or reference image. Ask **When was the dog last seen?** or **What changed today?**. Select a timestamp to review coverage. Select a detection before asking **Where did it go?** or **Show me five minutes before that**. Clear the conversation to remove the panel history and reset the search.
+Choose an optional camera, area, date range or reference image. The default search period is seven days. For older clips, select a longer interval or open **Time range**.
 
-Offline parsing recognizes common object, colour, motion, duration and time phrases, ISO dates and 24-hour ranges. Check the interpreted filters above the results. Dates use the browser offset. Set manual bounds across time changes. Results cover sampled observations. A count applies to one sample. A missing detection or a similar appearance cannot establish what happened.
+- **Which camera first saw a bicycle yesterday?** searches indexed recordings from the beginning of the requested day. Select **Later samples** to continue forward.
+- **When was the dog last seen?** searches indexed recordings from the end of the period. Select **Earlier samples** to continue backward.
+- **Show people between 7 pm and 8 pm yesterday** searches both recorded and live observations. A live observation may have no saved clip.
+
+The answer shows the matching camera and local time. Select **Open recording** to review the sample or **Edit question** to refine the search. The earliest detection depends on the search period, camera selection, recording availability, archive permission and indexing progress. Check **Coverage** if earlier recordings are still being processed.
+
+Select a detection before asking **Where did it go?** or **Show me five minutes before that**. Clear the conversation to remove the panel history and reset the search.
+
+Offline parsing recognises common object, colour, motion, duration and time phrases, ISO dates and clock times. Include am or pm or use a 24-hour time. A named weekday refers to its latest occurrence. “Last night” covers 6 pm to 6 am. A time given with “at” covers one minute. “Around” extends five minutes on either side. Check the interpreted filters above the results. Dates use the browser offset. Set manual bounds across time changes. Results cover sampled observations. A count applies to one sample. A missing detection or a similar appearance cannot establish what happened.
 
 Choose **Draft rule** to turn a request into editable fields. For example, ask to be notified when a person stays in an area on weekdays, then adjust the duration and days. The draft stays inactive. Test it in Rules before activation. A named item can be outside the detector's classes. Try a reference and review the proposed matches.
 
@@ -63,7 +71,7 @@ Core supports 48 saved rules and up to four active fixed references per camera. 
 
 ## AI Models
 
-With [KamiruCho Core 0.1.0-dev.23 or later](https://github.com/effishen/KamiruCho#ai-models), enable Intelligence in **Coverage** and open the last tab, **AI Models**. The built-in engine is the default for search results, alert explanations and camera stills. Detection, indexing and rules run locally without a model account.
+With [KamiruCho Core 0.1.0-dev.24 or later](https://github.com/effishen/KamiruCho#ai-models), enable Intelligence in **Coverage** and open the last tab, **AI Models**. The built-in engine is the default for search results, alert explanations and camera stills. Detection, indexing and rules run locally without a model account.
 
 - Select **Add model → Local server**. Enter a private IPv4 address and port or the API base URL of an OpenAI-compatible server. Supply an API key only if required. The list of models loads automatically. You can also enter a model ID by hand.
 - Prefer HTTPS with TLS 1.3. Use a trusted certificate or confirm the server's SHA-256 public key pin independently. HTTP on a private LAN needs explicit approval before lookup. Anyone with access to that traffic could read or change questions, images, replies or the API key.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-dev.3 · Development preview
+
+- Update to KamiruCho Core 0.1.0-dev.24 before installing this version. No new permissions are needed.
+- Ask for the first, earliest, oldest or most recent recorded sighting across included cameras. Search in the requested order and continue through the matching recordings.
+- Recognise local clock ranges, named days, parts of the day, relative dates and short durations. Keep the order of results separate from the time window.
+- Match known object classes exactly and distinguish questions about past activity from requests to draft rules.
+- Explain limits on identity, visits, deliveries and actions. A detection describes one sample. Review the footage before drawing conclusions.
+
 ## 0.1.0-dev.2 · Development preview
 
 - Combine visual analysis, natural language search and local rules in a single signed package for Core 0.1.0-dev.22. Use **Intelligence** to access the five workspace tabs.

@@ -1,4 +1,4 @@
-"""A small offline English grammar. Unsupported requests ask for clarification."""
+"""Offline English search filters, local clock windows and rule schedules."""
 from datetime import datetime, timedelta, timezone
 import re
 
@@ -9,7 +9,7 @@ NUMBERS = dict(zip(COUNTS, range(len(COUNTS)))) | {"a": 1, "an": 1, "thirty": 30
 UNITS = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
 SPAN = r"(\d{1,6}|" + "|".join(NUMBERS) + r")\s+(second|minute|hour|day)s?\b"
 SETS = {
-    "person": "people persons adult adults human humans someone anyone somebody everybody visitor visitors man men woman women child children",
+    "person": "people persons adult adults human humans someone anyone somebody anybody everybody everyone visitor visitors man men woman women child children kid kids",
     "bicycle": "bicycles bike bikes",
     "car": "cars automobile automobiles",
     "motorcycle": "motorcycles motorbike motorbikes",
@@ -22,6 +22,12 @@ SETS = {
     "backpack": "backpacks",
     "suitcase": "suitcases",
     "handbag": "handbags",
+    "couch": "couches sofa sofas",
+    "chair": "chairs",
+    "bed": "beds",
+    "truck": "trucks lorry lorries",
+    "bus": "buses",
+    "bird": "birds",
 }
 SINGULAR = {variant: label for label, words in SETS.items() for variant in [label, *words.split()]}
 ARTICLES = set("""
@@ -39,8 +45,44 @@ sitting situation spot spotted stayed staying stays still summarise summarize te
 their them then there these they this those through time to today tonight trigger under until us use
 vanish vanished view visible visits was watch watching we weekday weekdays weekend weekends went
 were what when whenever where which who will with within would yesterday you
+am pm midnight noon hour minute second day previous saw sighting sightings times night
+clip clips recordings videos video earliest oldest latest newest recent result results detected
+come coming came comes walk walks walked walking pass passed passing wearing wore dressed clothes
+anywhere across finding appears entering enters arrivals ago week weeks miss missed
+throughout passage up already far
 """.split()) | set(NUMBERS)
-CLOCK = r"([01]?\d|2[0-3])(?::([0-5]\d))\s*(am|pm)?\b"
+CLOCK = r"\b(?:(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?|(?:0?[1-9]|1[0-2])\s*[ap]m|midnight|noon)\b"
+PERIOD = r"\b(?:last|past|within|previous)\s+(?:(?:\d{1,6}|" + "|".join(NUMBERS) + r")\s+)?(?:second|minute|hour|day)s?\b"
+
+
+def normalize(text):
+    text = " ".join(text.lower().replace("’", "'").split())
+    text = re.sub(r"(?<![a-z])([ap])\.m\.?(?=\s|[?!,]|$)", r"\1m", text)
+    text = re.sub(r"\b(\d+)\s*(secs?|mins?|hrs?|[smh])\b",
+                  lambda m: m[1] + " " + {"s": "seconds", "m": "minutes", "h": "hours"}[m[2][0]], text)
+    text = re.sub(r"\b(secs?|mins?|hrs?)\b",
+                  lambda m: {"s": "seconds", "m": "minutes", "h": "hours"}[m[1][0]], text)
+    text = re.sub(r"\bpast (?:one |a )?week\b", "past 7 days", text)
+    # In "between 7 and 9pm", the final suffix applies to both hours.
+    return re.sub(r"\b(between|from) (0?[1-9]|1[0-2]) (and|to) (\d{1,2}(?::\d\d)?\s*([ap]m))\b",
+                  r"\1 \2\5 \3 \4", text)
+
+
+def ordering(text):
+    # A rolling window ("first in the last hour") is independent of order.
+    phrase = re.sub(PERIOD, "", text)
+    phrase = re.sub(r"\blast (?:night|week|" + "|".join(DAYS) + r")\b|\bfirst (?:floor|level)\b", "", phrase)
+    first = bool(re.search(r"\b(?:first|earliest|oldest)\b", phrase))
+    last = bool(re.search(r"\b(?:last|latest|newest|most recent)\b", phrase))
+    recorded = bool(re.search(r"\b(?:clips?|recordings?|recorded|footage|videos?)\b", text))
+    if first and last:
+        return None
+    current = current_time(text)
+    return first, recorded or ((first or last) and not current)
+
+
+def current_time(text):
+    return bool(re.search(r"\b(?:now|currently|live)\b", re.sub(r"\b(?:till|to|until|through|by) now\b", "", text)))
 
 
 def contains(text, name):
@@ -57,16 +99,27 @@ def amount(text):
 
 
 def clock(t):
-    match = re.fullmatch(CLOCK, t.strip())
-    if not match:
-        return None
+    if t in ("noon", "midnight"):
+        return 720 if t == "noon" else 0
+    if not re.fullmatch(CLOCK, t.strip()):
+        raise ValueError("clock")
+    match = re.fullmatch(r"(\d{1,2})(?::(\d\d))?\s*([ap]m)?", t.strip())
     h, m, am = match.groups()
     h = int(h)
     if am:
         if not 1 <= h <= 12:
             raise ValueError("clock")
         h = h % 12 + (12 if am == "pm" else 0)
-    return h * 60 + int(m)
+    return h * 60 + int(m or 0)
+
+
+def time_range(text):
+    matches = list(re.finditer(CLOCK, text))
+    if len(matches) == 2:
+        return [clock(m.group()) for m in matches]
+    if len(matches) > 2:
+        raise ValueError("clock range")
+    return None
 
 
 def date_limits(text, request, prefs):
@@ -75,39 +128,83 @@ def date_limits(text, request, prefs):
     start = request.get("since") or max(0, end - 3600000 * prefs["hours"])
     delta = timezone(timedelta(minutes=request.get("offset", 0)))
     midnight = datetime.fromtimestamp(now / 1000, delta).replace(hour=0, minute=0, second=0, microsecond=0)
-    date = re.search(r"\b(\d{4}-\d\d-\d\d)\b", text)
-    if date:
-        midnight = datetime.fromisoformat(date.group()).replace(tzinfo=delta)
-    if "yesterday" in text:
-        midnight -= timedelta(days=1)
-    if date or re.search(r"\b(yesterday|today|tonight|this morning|this evening)\b", text):
-        start = int(midnight.timestamp()) * 1000
-        end = min(end, start + 86400000)
-        if "morning" in text:
-            end = min(end, start + 43200000)
-        if "evening" in text or "tonight" in text:
-            start += 64800000
+    dates = re.findall(r"\b\d{4}-\d\d-\d\d\b", text)
+    weekdays = [d for d in DAYS if contains(text, d)]
+    ago = re.search(r"\b" + SPAN + r"\s+ago\b", text)
+    period = re.search(PERIOD, text)
+    days_back = 1 if contains(text, "yesterday") or contains(text, "last night") else 0
+    week = re.search(r"\b(?:last|this) week\b", text)
+    if len(dates) + len(weekdays) + days_back + bool(ago) + bool(week) + bool(period) > 1:
+        raise ValueError("use one date")
+    if dates:
+        midnight = datetime.fromisoformat(dates[0]).replace(tzinfo=delta)
+    elif weekdays:
+        days_back = (midnight.weekday() - DAYS.index(weekdays[0])) % 7
+        if not days_back and contains(text, "last " + weekdays[0]):
+            days_back = 7
+    elif ago and ago[2] == "day":
+        days_back = amount(ago.group()) // 86400
+    midnight -= timedelta(days=days_back)
+    day = int(midnight.timestamp()) * 1000
     times = time_range(text)
+    single = re.search(CLOCK, text)
+    remaining = re.sub(CLOCK, "", text)
+    if re.search(r"\b\d+:\d+|\b\d+\s*[ap]m\b", remaining):
+        raise ValueError("invalid time")
+    if re.search(r"\b(?:before|after|by|at|between|around|until|since|from|and|to) \d{1,2}\b(?!\s*(?:seconds?|minutes?|hours?|days?))", remaining):
+        raise ValueError("missing time suffix")
+    if (single or re.search(r"\b(?:morning|afternoon|evening)\b", text)) and (week or period):
+        raise ValueError("multiple time windows")
+    ongoing = bool(re.search(r"\bsince\b|\b(?:until|to|through|till) now\b", text))
+    night = contains(text, "last night") or contains(text, "yesterday night")
     if times:
-        start = int(midnight.timestamp()) * 1000
-        end = min(end, start + times[1] * 60000 + (86400000 if times[1] <= times[0] else 0))
-        start += times[0] * 60000
-    short = re.search(r"\b(?:last|past|previous)\s+(second|minute|hour|day)\b", text)
-    if short:
-        start = end - 1000 * UNITS[short.group(1)]
-    recent = re.search(r"\b(?:last|past|within|previous)\s+" + SPAN, text)
-    if recent:
-        start = end - amount(recent.group()) * 1000
+        if times[0] == times[1]:
+            raise ValueError("empty clock range")
+        start = day + times[0] * 60000
+        end = min(end, day + times[1] * 60000 + (86400000 if times[1] < times[0] else 0))
+    elif single:
+        minute = clock(single.group())
+        at = day + minute * 60000 + (86400000 if night and minute < 360 else 0)
+        prefix = text[:single.start()].rstrip()
+        if re.search(r"\b(?:before|earlier than|until|by)$", prefix):
+            start, end = day + (64800000 if night else 0), min(end, at)
+        elif ongoing or re.search(r"\b(?:after|later than|from)$", prefix):
+            start = at
+            if not ongoing:
+                end = min(end, day + (108000000 if night else 86400000))
+        elif re.search(r"\b(?:around|about|near)$", prefix):
+            start, end = at - 300000, min(end, at + 300000)
+        else:
+            start, end = at, min(end, at + 60000)
+    elif period:
+        span = amount(period.group())
+        if span is None:
+            span = UNITS[period.group().split()[-1].rstrip("s")]
+        start = end - span * 1000
+    elif week:
+        start = day - (midnight.weekday() + (7 if week.group() == "last week" else 0)) * 86400000
+        end = min(end, start + 7 * 86400000)
+    elif ago and ago[2] != "day":
+        at = now - amount(ago.group()) * 1000
+        start = at if ongoing else at - 30000
+        if not ongoing:
+            end = min(end, at + 30000)
+    elif dates or weekdays or ago or re.search(r"\b(?:yesterday|today|tonight|last night|this (?:morning|afternoon|evening))\b", text):
+        lower, upper = 0, 24
+        if night:
+            lower, upper = 18, 30
+        elif "morning" in text:
+            upper = 12
+        elif "afternoon" in text:
+            lower, upper = 12, 18
+        elif "evening" in text or "tonight" in text:
+            lower = 18
+        start = day + lower * 3600000
+        if not ongoing:
+            end = min(end, day + upper * 3600000)
     if request.get("since"):
         start = max(start, request["since"])
     return start, end
-
-
-def time_range(text):
-    matches = list(re.finditer(CLOCK, text))
-    if len(matches) == 2:
-        return [clock(m.group()) for m in matches]
-    return None
 
 
 def day_bits(text, previous=0):
@@ -155,9 +252,14 @@ def target(text, cameras, zones, chosen, area):
     return (zone["camera"] if zone else who), zone, ""
 
 
-def subject(text, cameras, zone):
+def without_locations(text, cameras, zone):
     for name in [c["name"] for c in cameras] + ([zone["name"]] if zone else []):
         text = re.sub(r"(?<!\w)" + re.escape(name.lower()) + r"(?!\w)", " ", text)
+    return text
+
+
+def subject(text, cameras, zone):
+    text = without_locations(text, cameras, zone)
     text = re.sub(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b", "", text)
     text = text.replace("grey", "gray")
     color = next((c for c in COLORS if contains(text, c)), "")
@@ -167,6 +269,7 @@ def subject(text, cameras, zone):
     labels = [k for k in SINGULAR if contains(text, k)]
     if labels:
         return SINGULAR[labels[0]], color
+    text = re.sub(CLOCK, "", text)
     words = [w for w in re.findall(r"[a-z][a-z-]+", text) if w not in ARTICLES and w not in COLORS]
     if not words:
         return "", color

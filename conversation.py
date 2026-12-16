@@ -1,6 +1,7 @@
 """Produce explicit queries and proposals. A question never changes a rule."""
 import re
-from language import amount, contains, date_limits, day_bits, subject, target, time_range
+from language import (CLOCK, SINGULAR, amount, contains, current_time, date_limits, day_bits, normalize,
+                      ordering, subject, target, time_range, without_locations)
 
 
 def clarify(message):
@@ -19,7 +20,7 @@ def rule(text, cameras, zones, camera, zone, previous, ref):
     hold = amount(clause)
     if hold is not None and hold > 86400:
         return clarify("Choose a continuous duration of at most 24 hours.")
-    if len(re.findall(r"\b(?:\d{1,2}:\d\d|\d{1,2}\s*[ap]m)\b", text)) and not time_range(text):
+    if re.search(CLOCK, text) and not time_range(text):
         return clarify("Use two times in 24-hour format, for example 09:00 to 17:00.")
     start, end = time_range(text) or (old.get("start", 0), old.get("end", 0))
     action = old.get("action", "notify")
@@ -62,6 +63,28 @@ def rule(text, cameras, zones, camera, zone, previous, ref):
     return dict(intent="proposal", draft=draft, note=" ".join(note))
 
 
+def unsupported(text, reference):
+    """Avoid turning a relationship, identity or event into a different search."""
+    if re.search(r"\b(?:sunrise|sunset|dusk|dawn|tomorrow|weekends?|weekdays?|[a-z]+days|months?)\b", text):
+        return "Choose a date or a single time range, such as yesterday from 18:00 to 21:00."
+    if re.search(r"\b(?:empty|absent|absence|nobody|no one|without|not|no (?:person|people|one|cars?)|unoccupied)\b", text):
+        return "A missed detection can’t prove an area was empty. Search for sightings or movement and check the recording."
+    if re.search(r"\b(?:my|our) (?:son|daughter|wife|husband|mother|father|mum|mom|dad|family|friend|neighbou?r)\b", text):
+        return "I can find people but can’t recognise family members or identify individuals. Ask for a person and review the clips."
+    if re.search(r"\b(?:how many times|number of times|how often|(?:how many|count) (?:different |distinct |unique )?(?:visits|trips|entries|exits|deliveries))\b", text):
+        return "I count detections in one sample, so I can’t count separate visits. Search for sightings and review the clips."
+    if re.search(r"\b(?:same|distinct|different|unique|identify (?:the|this|that)) (?:person|people|individuals?|visitors?|man|woman)\b", text):
+        return "I can find people, but I can’t identify them or count unique visitors. Try “When was a person first seen?”"
+    if re.search(r"\b(?:open(?:ed|ing)?|close[ds]?|shut|unlock(?:ed)?)\b", text) and re.search(r"\b(?:doors?|gates?|windows?)\b", text):
+        return "I can’t verify whether a door, gate or window opened. Select a saved area and search for movement there."
+    labels = {label for word, label in SINGULAR.items() if contains(text, word)}
+    if "parcel" in labels and not reference:
+        return "I can’t verify a delivery or detect parcels directly. Try a reference image or search for people near the delivery area."
+    if len(labels - {"change"}) > 1 or re.search(r"\b(?:carry|carrying|carried|feeding|fed|feed|stole|steal|took|taking|picked up|dropped off)\b", text):
+        return "I can search for one subject at a time. To check what someone did, search for a person or an object and review the recording."
+    return ""
+
+
 def interpret(request, prefs):
     text = " ".join(request["text"].lower().replace("’", "'").split())
     cameras, zones = request["cameras"], request["zones"]
@@ -73,16 +96,24 @@ def interpret(request, prefs):
     if problem:
         return clarify(problem)
     ref = request.get("reference")
-    proposing = request.get("propose") or re.search(r"\b(?:notify|alert|let me know|tell me if|create a rule|set a rule|start recording|record if)\b", text)
-    editing = draft and re.search(r"\b(?:make it|change it|add|exclude|include|instead|repeat|also|weekends?|weekdays?|every day|minutes?|hours?)\b", text)
+    text = normalize(text)
+    phrase = without_locations(text, cameras, zone)
+    inquiry = re.search(r"\b(?:was|were|did|has|have|had|yesterday|earlier|last|ago|now|currently|today)\b", phrase)
+    proposing = (request.get("propose") or
+                 re.search(r"\b(?:notify|alert|create a rule|set a rule|start recording|record if)\b", phrase) or
+                 (not inquiry and re.search(r"\b(?:let me know|tell me if)\b", phrase)))
+    editing = draft and not inquiry and (
+        re.match(r"^(?:and |please )?(?:make it|change it|add|exclude|include|repeat|also|weekends?|weekdays?|every day)\b", phrase)
+        or re.search(r"\binstead\b", phrase)
+        or re.fullmatch(r"[\w-]+\s+(?:seconds?|minutes?|hours?)[.!]?", phrase))
     if proposing or editing:
         return rule(text, cameras, zones, who, zone, draft if editing else None, ref)
     trail = re.search(r"\b(?:where did (?:it|they|he|she) go|what happened next|follow (?:it|them)|where else|what about (?:it|them))\b", text)
-    jump = re.search(r"\b(before|after|earlier|later)\b", text)
-    if jump and (amount(text) is not None or "that" in text or "then" in text):
+    jump = re.search(r"\b(before|after|earlier|later)\b", phrase)
+    if jump and not re.search(CLOCK, phrase) and (amount(phrase) is not None or re.search(r"\b(?:that|then)\b", phrase)):
         if not anchor:
             return clarify("Find a sample first, then ask for a time before or after it.")
-        delta = amount(text) or 60
+        delta = amount(phrase) or 60
         if delta > 86400 * 90:
             return clarify("Choose an offset of up to 90 days.")
         stamp = anchor["stamp"] + delta * 1000 * (-1 if jump.group() in ("before", "earlier") else 1)
@@ -93,13 +124,23 @@ def interpret(request, prefs):
                     note="Requested time relative to the selected sample. Check the recording for coverage.")
     if trail and not anchor:
         return clarify("Choose a matching observation first. I need its time and appearance.")
-    start, end = date_limits(text, request, prefs)
+    order = ordering(phrase)
+    if order is None:
+        return clarify("Choose the first or the last sighting for this search.")
+    oldest, recordings = order
+    problem = unsupported(phrase, ref)
+    if problem:
+        return clarify(problem)
+    try:
+        start, end = date_limits(phrase, request, prefs)
+    except (ValueError, OverflowError):
+        return clarify("Use one date or time range. Include am or pm, or use a 24-hour time like 18:30.")
     if start < 0 or start >= end:
         return clarify("Select an interval in the past with the end after the start.")
     label, color = subject(text, cameras, zone)
     state = ""
     for verb, variants in [("appeared", "appeared appear arrived arrive entered enter"), ("moved", "moved move"), ("lost", "lost disappeared disappear vanished vanish leave left")]:
-        if any(contains(text, s) for s in variants.split()):
+        if any(contains(phrase, s) for s in variants.split()):
             state = verb
             break
     tip = ""
@@ -118,8 +159,10 @@ def interpret(request, prefs):
         label, color = anchor.get("label", ""), color or anchor.get("color", "")
         if not who:
             who = anchor["camera"]
-    if contains(text, "who") and not label:
+    if contains(phrase, "who") and not label:
         label = "person"
+    if contains(phrase, "who") and label == "person":
+        tip = "I can show person detections but can’t identify anyone."
     if ref:
         if label and not trail:
             tip = "Comparing the reference with detected regions, independent of class or colour."
@@ -127,12 +170,23 @@ def interpret(request, prefs):
             label, color = "", ""
     if label and len(label) > 60:
         return clarify("Use a shorter label.")
-    if re.search(r"\b(?:live|now|currently|right now)\b", text) and not trail:
+    if current_time(phrase) and not trail:
         start = max(start, request["now"] - 15000)
-    if not zone and not trail and re.search(r"\b(?:inside|outside|at|on|near|in) (?:the |my )?[a-z]{2,}", text) and not who:
-        tip = "I could not identify a saved area in the question. Results cover the whole image. Choose a specific area to narrow them."
+    if not zone and not trail and re.search(
+            r"\b(?:inside|outside|at|on|near|in) (?:the |my )?(?:front |back |side |first |second )?(?:garden|yard|door|porch|gate|driveway|kitchen|hallway|garage|room|lobby|entrance|office|stairs|window|floor)\b", phrase):
+        tip = (tip + " No saved area matched this location. Results cover the whole image.").strip()
+    if label == "person" and re.search(r"\b(?:walk(?:s|ed|ing)?|pass(?:es|ed|ing)?|came by)\b", phrase):
+        tip = (tip + " Check the recording for movement. A person detection cannot confirm a path.").strip()
+    if label == "person" and color and re.search(r"\b(?:wearing|wore|dressed)\b", phrase):
+        tip = (tip + " The colour is estimated across the detected area and can include the background.").strip()
     criteria = dict(since=start, until=end, limit=prefs["results"], label=label, color=color, state=state,
                     observations=not any((label, color, state, ref)), omitLost=state != "lost")
+    if label and label in SINGULAR.values():
+        criteria["exactLabel"] = True
+    if oldest:
+        criteria["oldestFirst"] = True
+    if recordings:
+        criteria["recordedOnly"] = True
     if who:
         criteria["camera"] = who
     if zone:
@@ -147,12 +201,21 @@ def answer(request):
     rows = request["rows"]
     query = request["query"]
     notes = []
+    oldest = query.get("oldestFirst")
+    recorded = query.get("recordedOnly")
+    heading = "First" if oldest else "Latest"
+    if query.get("cursor"):
+        heading = "Next" if oldest else "Previous"
     if not request["coverage"]:
-        notes.append("No indexed coverage in this part of the interval.")
+        notes.append("No indexed recordings in this interval. Check Coverage or widen the search period."
+                     if recorded else "No indexed coverage in this part of the interval.")
     elif not rows:
-        notes.append("No matching samples in this part of the index.")
-        if query.get("label"):
-            notes.append("The detector may lack that class. Try a reference image, another label or a colour.")
+        notes.append("No matching samples in this part of the recording index."
+                     if recorded else "No matching samples in this part of the index.")
+        if query.get("label") in ("toolbox", "parcel"):
+            notes.append("The standard detector lacks this class. Try a reference image.")
+        elif query.get("label"):
+            notes.append("Sampling can miss events. Try a wider period or a reference image.")
     else:
         items = rows[0]["objects"]
         subjects = [x for x in items if x["state"] not in ("lost", "changed")]
@@ -160,18 +223,27 @@ def answer(request):
         lost = [x for x in items if x["state"] == "lost"]
         if subjects:
             names = [s["label"] for s in subjects]
-            counts = ", ".join(str(names.count(v)) + " " + v for v in dict.fromkeys(names))
-            notes.append("Latest matching sample on this page · " + counts + ".")
+            def describe(name):
+                n = names.count(name)
+                if n == 1:
+                    return "1 " + name
+                if name == "person":
+                    return f"{n} people"
+                return f"{name} × {n}"
+            counts = ", ".join(describe(v) for v in dict.fromkeys(names))
+            notes.append(heading + (" recorded match" if recorded else " matching sample") + " · " + counts + ".")
         elif changes:
-            notes.append("The latest match is a change in the image. Its cause is uncertain.")
+            notes.append(heading + (" recorded" if recorded else "") + " image change. Its cause is uncertain.")
         elif lost:
-            notes.append("The tracker lost sight of the subject. A missed detection is possible.")
+            notes.append(heading + " loss of tracking. This can be a missed detection. Check the recording to confirm a departure.")
         else:
-            notes.append("The latest sample contains no labelled detection.")
+            notes.append(heading + " sample has no labelled detection.")
         if request.get("count"):
             notes.append("The count applies to one sample. The same subject may occur in other frames.")
+        elif recorded and not query.get("cursor"):
+            notes.append("Only indexed samples are searched. Events between samples can be missed.")
     if request.get("tip"):
         notes.append(request["tip"])
     if request["more"]:
-        notes.append("More samples are available. Search earlier to continue.")
+        notes.append("Later samples are available." if oldest else "Earlier samples are available.")
     return dict(note=" ".join(notes))

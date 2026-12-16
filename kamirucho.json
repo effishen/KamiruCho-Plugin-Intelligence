@@ -2,7 +2,7 @@
   "id": "effishen.intelligence",
   "publisher": "effishen",
   "packageType": "plugin",
-  "version": "0.1.0-dev.2",
+  "version": "0.1.0-dev.3",
   "apiMin": 1,
   "apiMax": 1,
   "platforms": [
@@ -10,7 +10,7 @@
     "linux-aarch64"
   ],
   "dependencies": [
-    "KamiruCho Core 0.1.0-dev.22 or later",
+    "KamiruCho Core 0.1.0-dev.24 or later",
     "Python 3.11+, Bubblewrap, libseccomp, NumPy and Pillow",
     "Optional ONNX Runtime and local YOLOX Nano weights for object detection",
     "Optional Recording 0.1.0-dev.8 or later for automatic clip indexing"
