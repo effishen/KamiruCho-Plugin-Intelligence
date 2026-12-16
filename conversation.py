@@ -87,6 +87,29 @@ def unsupported(text, reference):
     return ""
 
 
+def light_change(text):
+    """Distinguish a whole-scene transition from an object or a light colour."""
+    if re.search(r"\b(?:traffic lights?|light (?:blue|green|grey|gray|red|yellow|orange|purple|pink))\b", text):
+        return ""
+    fixture = re.search(r"\b(?:lights?|lamps?|lighting)\b", text)
+    brighter = re.search(r"\b(?:brighten(?:ed|ing|s)?|(?:get|got|become|became|turn(?:ed)?) (?:much )?(?:brighter|lighter|light|bright)|lit up)\b", text)
+    darker = re.search(r"\b(?:darken(?:ed|ing|s)?|(?:get|got|become|became|go|went|turn(?:ed)?) (?:much )?(?:dark|darker|dimmer))\b", text)
+    if fixture:
+        event = r"(?:switch(?:ed|es|ing)?|turn(?:ed|s|ing)?|put|flip(?:ped|s)?|go|goes|went|come|comes|came|kick(?:ed|s)?)"
+        item = r"(?:(?:the |a |all |my |our )?(?:\w+ ){0,2}(?:lights?|lamps?|lighting) )?"
+        brighter = brighter or re.search(r"\b" + event + " " + item + r"(?:back )?on\b|\b(?:lights?|lamps?) (?:on|up)\b(?! (?:cam(?:era)?|kamiru))", text)
+        darker = darker or re.search(r"\b" + event + " " + item + r"(?:back )?(?:off|out)\b|\b(?:lights?|lamps?) (?:off|out)\b|\bdim(?:med|ming)?\b", text)
+    if (brighter and darker) or (fixture and re.search(r"\b(?:on and off|off and on|on or off|off or on)\b", text)):
+        return "either"
+    if brighter or darker:
+        return "brighter" if brighter else "darker"
+    if re.search(r"\b(?:lighting|light|brightness|illumination|exposure) (?:levels? )?(?:change[ds]?|shift[eds]*)\b|\bchanges? in (?:the )?(?:lighting|brightness|light)\b", text):
+        return "either"
+    if fixture and re.search(r"\b(?:on|off|out|switch|lights?|lamps?)\b", text):
+        return "unclear"
+    return ""
+
+
 def interpret(request, prefs):
     text = " ".join(request["text"].lower().replace("’", "'").split())
     cameras, zones = request["cameras"], request["zones"]
@@ -112,6 +135,11 @@ def interpret(request, prefs):
         re.match(r"^(?:and |please )?(?:make it|change it|add|exclude|include|repeat|also|weekends?|weekdays?|every day)\b", phrase)
         or re.search(r"\binstead\b", phrase)
         or re.fullmatch(r"[\w-]+\s+(?:seconds?|minutes?|hours?)[.!]?", phrase))
+    light = light_change(phrase)
+    if light and re.match(r"^(?:please )?(?:turn|switch|put|flip) ", phrase):
+        return clarify("I can search for recorded lighting changes. I can’t operate the lights.")
+    if light and (proposing or editing):
+        return clarify("Lighting changes are available in recording searches. Light rules are not supported.")
     if proposing or editing:
         return rule(text, cameras, zones, who, zone, draft if editing else None, ref)
     trail = re.search(r"\b(?:where did (?:it|they|he|she) go|what happened next|follow (?:it|them)|where else|what about (?:it|them))\b", text)
@@ -143,6 +171,24 @@ def interpret(request, prefs):
         return clarify("Use one date or time range. Include am or pm, or use a 24-hour time like 18:30.")
     if start < 0 or start >= end:
         return clarify("Select an interval in the past with the end after the start.")
+    if light:
+        if light == "unclear" or current_time(phrase):
+            return clarify("I can look for changes in recorded brightness. Try “When did the lights turn on?” or “When did it get dark?”")
+        if zone or ref:
+            return clarify("Lighting searches compare the whole image. Clear the selected area or reference and try again.")
+        if re.search(r"\b(?:who|person|people|someone|somebody|anyone|anybody)\b", phrase):
+            tip = "Review the recording to check for people. I can’t tell who operated a light."
+        elif LOCATION.search(phrase):
+            tip = "Select a camera to narrow the location. The comparison covers its whole image."
+        else:
+            tip = ""
+        criteria = dict(since=start, until=end, limit=prefs["results"], label="", color="", state="",
+                        recordedOnly=True, lighting=light)
+        if oldest:
+            criteria["oldestFirst"] = True
+        if who:
+            criteria["camera"] = who
+        return dict(intent="search", query=criteria, tip=tip)
     label, color = subject(LOCATION.sub(" ", text) if not zone else text, cameras, zone)
     state = ""
     for verb, variants in [("appeared", "appeared appear arrived arrive entered enter"), ("moved", "moved move"), ("lost", "lost disappeared disappear vanished vanish leave left")]:
@@ -188,6 +234,9 @@ def interpret(request, prefs):
                     observations=not any((label, color, state, ref)), omitLost=state != "lost")
     if label and label in SINGULAR.values():
         criteria["exactLabel"] = True
+    if label == "person" and not re.search(
+            r"\b(?:(?:include|including|show|even|with) (?:the )?(?:weak(?:er)?|uncertain|low[- ]confidence)|raw (?:person )?detections|all person detections)\b", phrase):
+        criteria["likelyOnly"] = True
     if oldest:
         criteria["oldestFirst"] = True
     if recordings:
@@ -214,6 +263,16 @@ def answer(request):
     if not request["coverage"]:
         notes.append("No indexed recordings in this interval. Check Coverage or widen the search period."
                      if recorded else "No indexed coverage in this part of the interval.")
+    elif query.get("lighting"):
+        if rows:
+            up = rows[0]["lighting"]["direction"] == "brighter"
+            notes.append(heading + (" sustained brightening. The lights may have come on." if up else
+                                    " sustained dimming. The lights may have gone off."))
+            notes.append("Daylight, camera exposure and night mode can cause similar changes. Review the lead-in to confirm.")
+        else:
+            notes.append("No sustained lighting change matched. A brief flash, a small lamp or a gap in coverage can be missed.")
+    elif not rows and query.get("likelyOnly"):
+        notes.append("No likely person match in this part of the index. Try including uncertain detections. Sampling can miss people.")
     elif not rows:
         notes.append("No matching samples in this part of the recording index."
                      if recorded else "No matching samples in this part of the index.")
@@ -247,6 +306,10 @@ def answer(request):
             notes.append("The count applies to one sample. The same subject may occur in other frames.")
         elif recorded and not query.get("cursor"):
             notes.append("Only indexed samples are searched. Events between samples can be missed.")
+    if rows and query.get("likelyOnly"):
+        notes.append("Likely sightings use a strong detection or a weaker one supported by movement in the same area.")
+    elif rows and query.get("label") == "person":
+        notes.append("Includes uncertain detections. A stationary object can be mistaken for a person.")
     if request.get("tip"):
         notes.append(request["tip"])
     if request["more"]:

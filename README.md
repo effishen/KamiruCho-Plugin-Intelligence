@@ -4,7 +4,7 @@ Search activity, inspect footage, test rules and review alerts in [KamiruCho](ht
 
 ## Get started
 
-1. Update Core to 0.1.0-dev.24 or later before installing this version. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
+1. Update Core to 0.1.0-dev.26 or later before installing this version. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
 2. Open **Settings → Plugins** as an administrator. Find the signed package under **Discover** or choose the release file under **Add**. Review the publisher and permissions and install it.
 3. Select **Set up Intelligence**. Choose **Local recordings only** or **Include archives**, then **Enable Intelligence**. Under **Intelligence → Coverage**, clear the checkbox for each camera you want to exclude. The same choice applies to live analysis, local recordings, archive searches and rules. New cameras are included automatically.
 4. Use [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) 0.1.0-dev.8 or later for automatic indexing of saved clips. Live analysis and alerts can run independently.
@@ -18,6 +18,7 @@ Use **Intelligence → Coverage → Manage plugin** to open **Settings → Plugi
 Open **Intelligence → Coverage** to see how many eligible clips have been sampled. Local and archive counts are separate. You can pause each queue independently, scan for newly available clips and retry failures. An interrupted job resumes at the last completed clip. A full scan may take time, especially with a large catalogue or a network archive.
 
 - Enabling Intelligence starts background analysis of existing and new local recordings on included cameras. It samples roughly once every four seconds on ordinary short clips. A progress reading of 100% means every clip counted in the latest scan was sampled. Short events between samples can be missed.
+- With the local object detector available, a second pass checks clips showing localised movement for people. It samples twice a second for up to 30 seconds per clip and checks moving areas more closely. Routine indexing takes priority. **Coverage** shows the extra progress separately. Failed or paused checks leave the routine results searchable. Rules and history simulations keep their regular sampling schedule.
 - The archive requires separate permission. Including it may read large amounts of data from the archive volume. Turning access off hides archive-only results and stops further archive analysis. This setting leaves the archive files and the recording policy alone.
 - Set the default search period and the retention of live observations, outage history and alerts independently. Both default to 7 days, with choices of 1, 3, 7 and 14 days. Recording observations follow the lifetime of their source clip. A date filter can reach older indexed footage.
 - For finer detail, select **Investigate** on a recording, then **Inspect this clip → Analyse clip**. This samples once per second for the first minute, replacing the automatic samples. You can also choose **Visual search → Reanalyse recordings** and find a group of up to 200 clips. Narrow the interval to reach earlier footage.
@@ -28,6 +29,7 @@ Choose an optional camera, area, date range or reference image. The default sear
 
 - **Which camera first saw a bicycle yesterday?** searches indexed recordings from the beginning of the requested day. Select **Later samples** to continue forward.
 - **When was the dog last seen?** searches indexed recordings from the end of the period. Select **Earlier samples** to continue backward.
+- **When did the lights turn on?** finds sustained changes in brightness across the whole image. Try **When did the room first get dark yesterday?** for the opposite direction or **Show lighting changes** for both.
 - **Show people between 7 pm and 8 pm yesterday** searches both recorded and live observations. A live observation may have no saved clip.
 
 Use the registered name or the camera selector. For a uniquely named **Camera 12**, you can also say **cam12**, **camera twelve** or **camera #12**. Numbered Kamiru names work the same way. The number comes from the name and stays the same when you rearrange Live. If a number matches several cameras or none, choose a camera by name.
@@ -36,9 +38,13 @@ Use the registered name or the camera selector. For a uniquely named **Camera 12
 
 The answer shows the matching camera and local time. Select **Open recording** to review the sample or **Edit question** to refine the search. The earliest detection depends on the search period, camera selection, recording availability, archive permission and indexing progress. Check **Coverage** if earlier recordings are still being processed.
 
+Person searches start with likely matches. A score of 75% or more qualifies. A score from 45% to below 75% requires local movement overlapping the person. The configured detector threshold still applies. Scores are estimates. A stationary person can be missed and a fixed object can be misclassified. Choose **Include uncertain detections** to inspect all indexed matches or **Show likely sightings** to restore the filter. Select **Review 10 seconds earlier** to see what happened before a match on the shared timeline.
+
+Lighting searches use saved scene summaries from indexed recordings. Nearby changes in the same direction on different cameras are grouped within 12 seconds. Select a group to jump to it or choose an individual camera result. The time marks a sampled transition, with several seconds of uncertainty. Daylight, exposure and a change of night mode can produce similar results. Small lamps and short flashes may be missed. The search cannot tell who operated a switch.
+
 Select a detection before asking **Where did it go?** or **Show me five minutes before that**. Clear the conversation to remove the panel history and reset the search.
 
-Offline parsing recognises common object, colour, motion, duration and time phrases, ISO dates and clock times. Include am or pm or use a 24-hour time. A named weekday refers to its latest occurrence. “Last night” covers 6 pm to 6 am. A time given with “at” covers one minute. “Around” extends five minutes on either side. Check the interpreted filters above the results. Dates use the browser offset. Set manual bounds across time changes. Results cover sampled observations. A count applies to one sample. A missing detection or a similar appearance cannot establish what happened.
+Offline parsing recognises common object, colour, motion, duration and time phrases, ISO dates, month names and clock times. A date such as **12 June** uses its most recent occurrence. You can say **between 730 and 8am**. Include am or pm or use a 24-hour time. A named weekday refers to its latest occurrence. “Last night” covers 6 pm to 6 am. A time given with “at” covers one minute. “Around” extends five minutes on either side. Check the interpreted filters above the results. Dates use the browser offset. Set manual bounds across time changes. Results cover sampled observations. A count applies to one sample. A missing detection or a similar appearance cannot establish what happened.
 
 Choose **Draft rule** to turn a request into editable fields. For example, ask to be notified when a person stays in an area on weekdays, then adjust the duration and days. The draft stays inactive. Test it in Rules before activation. A named item can be outside the detector's classes. Try a reference and review the proposed matches.
 
@@ -75,7 +81,7 @@ Core supports 48 saved rules and up to four active fixed references per camera. 
 
 ## AI Models
 
-With [KamiruCho Core 0.1.0-dev.24 or later](https://github.com/effishen/KamiruCho#ai-models), enable Intelligence in **Coverage** and open the last tab, **AI Models**. The built-in engine is the default for search results, alert explanations and camera stills. Detection, indexing and rules run locally without a model account.
+With [KamiruCho Core 0.1.0-dev.26 or later](https://github.com/effishen/KamiruCho#ai-models), enable Intelligence in **Coverage** and open the last tab, **AI Models**. The built-in engine is the default for search results, alert explanations and camera stills. Detection, indexing and rules run locally without a model account.
 
 - Select **Add model → Local server**. Enter a private IPv4 address and port or the API base URL of an OpenAI-compatible server. Supply an API key only if required. The list of models loads automatically. You can also enter a model ID by hand.
 - Prefer HTTPS with TLS 1.3. Use a trusted certificate or confirm the server's SHA-256 public key pin independently. HTTP on a private LAN needs explicit approval before lookup. Anyone with access to that traffic could read or change questions, images, replies or the API key.

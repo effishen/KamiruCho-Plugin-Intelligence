@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-dev.5 · Development preview
+
+- Update to KamiruCho Core 0.1.0-dev.26 before installing this version. The existing recording and archive permissions apply.
+- Ask when lights came on or went off. Review sustained brightness changes and open the timeline ten seconds before a result.
+- Start person searches with likely sightings and choose whether to include uncertain detections. Check recorded movement for brief appearances with the local object detector.
+- Understand dates with named months and compact times such as “between 730 and 8am on 12 June”.
+
 ## 0.1.0-dev.4 · Development preview
 
 - Find a numbered camera by its registered name, including common abbreviations, leading zeros and number words. Ask for clarification when the number is unavailable, ambiguous or conflicts with the selected camera.

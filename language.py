@@ -108,11 +108,15 @@ def normalize(text):
                   lambda m: m[1] + " " + {"s": "seconds", "m": "minutes", "h": "hours"}[m[2][0]], text)
     text = re.sub(r"\b(secs?|mins?|hrs?)\b",
                   lambda m: {"s": "seconds", "m": "minutes", "h": "hours"}[m[1][0]], text)
-    text = re.sub(r"\b1st\b", "first", text)
+    text = re.sub(r"\b1st\b", lambda m: "1st" if
+                  re.search(r"\b" + MONTH + r"\s+$", text[:m.start()]) or
+                  re.match(r"\s+(?:of\s+)?" + MONTH + r"\b", text[m.end():]) else "first", text)
     text = re.sub(r"\bpast (?:one |a )?week\b", "past 7 days", text)
-    # In "between 7 and 9pm", the final suffix applies to both hours.
-    return re.sub(r"\b(between|from) (0?[1-9]|1[0-2]) (and|to) (\d{1,2}(?::\d\d)?\s*([ap]m))\b",
-                  r"\1 \2\5 \3 \4", text)
+    # A meridiem suffix distinguishes compact clock input from a year or ID.
+    text = re.sub(r"\b(0?[1-9]|1[0-2])\.?([0-5]\d)\s*([ap]m)\b", r"\1:\2\3", text)
+    # The final suffix can apply to the first time in a spoken range.
+    return re.sub(r"(?<![\w:\-])(0?[1-9]|1[0-2])(?::?([0-5]\d))?(\s+(?:and|to|until)\s+\d{1,2}(?::\d\d)?\s*([ap]m))\b",
+                  lambda m: m[1] + (":" + m[2] if m[2] else "") + m[4] + m[3], text)
 
 
 def ordering(text):
@@ -169,12 +173,32 @@ def time_range(text):
     return None
 
 
+MONTHS = "january february march april may june july august september october november december".split()
+MONTH = r"(?:" + "|".join(MONTHS + [m[:3] for m in MONTHS] + ["sept"]) + r")\.?"
+DATE_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+DATE_YEAR = r"(?:,?\s+(\d{4}))?\b"
+
+
+def calendar_dates(text, midnight):
+    """Resolve a named date without a year to its most recent occurrence."""
+    def replace(match):
+        first, second, year = match.groups()
+        day, month = (first, second) if first.isdecimal() else (second, first)
+        number = next(i+1 for i, name in enumerate(MONTHS) if name.startswith(month[:3]))
+        recent = midnight.year - int((number, int(day)) > (midnight.month, midnight.day))
+        return datetime(int(year) if year else recent, number, int(day)).date().isoformat()
+
+    text = re.sub(r"\b" + DATE_DAY + r"\s+(?:of\s+)?(" + MONTH + ")" + DATE_YEAR, replace, text)
+    return re.sub(r"\b(" + MONTH + r")\s+" + DATE_DAY + DATE_YEAR, replace, text)
+
+
 def date_limits(text, request, prefs):
     now = request["now"]
     end = min(now + 1000, request.get("until") or (now + 1000))
     start = request.get("since") or max(0, end - 3600000 * prefs["hours"])
     delta = timezone(timedelta(minutes=request.get("offset", 0)))
     midnight = datetime.fromtimestamp(now / 1000, delta).replace(hour=0, minute=0, second=0, microsecond=0)
+    text = calendar_dates(text, midnight)
     dates = re.findall(r"\b\d{4}-\d\d-\d\d\b", text)
     weekdays = [d for d in DAYS if contains(text, d)]
     ago = re.search(r"\b" + SPAN + r"\s+ago\b", text)
