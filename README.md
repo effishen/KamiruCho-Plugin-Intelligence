@@ -11,6 +11,8 @@ Search activity, inspect footage, test rules and review alerts in [KamiruCho](ht
 
 The default live sampling rate is one frame per second. A missing or invalid object model leaves change detection available. Choose **Changes only** to switch off object detection. Restart Intelligence in **Settings → Plugins** to pick up a newly prepared model.
 
+Use **Intelligence → Coverage → Manage plugin** in Core 0.1.0-dev.23 or later to open **Settings → Plugins → Intelligence**. Select **Disable** and confirm **Disable Intelligence** to keep it off across restarts. Existing results, camera choices and recordings remain. **Stop** lasts until you restart the plugin or Core. To uninstall, use **Remove extension** and review which data will be kept or deleted.
+
 ## Recording coverage
 
 Open **Intelligence → Coverage** to see how many eligible clips have been sampled. Local and archive counts are separate. You can pause each queue independently, scan for newly available clips and retry failures. An interrupted job resumes at the last completed clip. A full scan may take time, especially with a large catalogue or a network archive.
@@ -59,16 +61,15 @@ A zero repeat interval sends one action per continuous event. Another action req
 
 Core supports 48 saved rules and up to four active fixed references per camera. History tests cover up to 14 days. Live actions and historical counts may differ with sampling, missed data and recording availability. The action history holds 20–500 items, including read entries. Excluding a camera pauses its rules. Removing the plugin with data retention keeps paused rules. Remove without retention to erase its rules, monitor history and notifications. Recordings have a separate retention policy.
 
-## Optional model servers
+## AI Models
 
-In **Optional model servers**, configure a server you control that accepts [Chat Completions](https://developers.openai.com/api/reference/resources/chat) requests. Enter a model ID and a base URL ending in `/v1`. Use a private IPv4 address with an explicit port of 443 or 1024–65535. Use TLS 1.3 for the LAN. Loopback also permits HTTP on high ports.
+With [KamiruCho Core 0.1.0-dev.23 or later](https://github.com/effishen/KamiruCho#ai-models), enable Intelligence in **Coverage** and open the last tab, **AI Models**. The built-in engine is the default for search results, alert explanations and camera stills. Detection, indexing and rules run locally without a model account.
 
-Core checks normal HTTPS trust by default. For a privately issued certificate, obtain the server's public key hash independently from its administrator. Supply its base64 SHA-256 SPKI digest to pin that key in place of normal certificate verification. Keep keys on the intended endpoint only.
-
-- Saving settings does not contact the server. **Send test greeting** sends a fixed greeting request.
-- Enter a prompt or review and edit the text added by **Insert last result**. **Send text only** sends that prompt and the system instruction.
-- For an image-capable model, separately allow stills on its profile. **Preview still** opens a single current frame. **Send this still** sends that frame and the prompt. Previews expire after 45 seconds. The destination may retain submitted content. Never include sensitive information unless the destination is trusted.
-- The model has no control of the system. Check any response against the original observations. Core never submits clips or audio through this interface. Removing Intelligence erases the saved model profiles and keys, including when other settings are kept.
+- Select **Add model → Local server**. Enter a private IPv4 address and port or the API base URL of an OpenAI-compatible server. Supply an API key only if required. The list of models loads automatically. You can also enter a model ID by hand.
+- Prefer HTTPS with TLS 1.3. Use a trusted certificate or confirm the server's SHA-256 public key pin independently. HTTP on a private LAN needs explicit approval before lookup. Anyone with access to that traffic could read or change questions, images, replies or the API key.
+- For reviewed text only, the Core launcher offers `./kamirucho.sh --prepare ai` to install Claude Code and Codex. Choose **Claude Code** or **ChatGPT via Codex** and follow the sign-in instructions. Each program has a separate private account directory. Sign out under **Cloud sign-ins** to disconnect an account and remove its saved models.
+- Save up to four models and choose a default for each activity. Removing a model returns its activities to the built-in engine. Removing Intelligence erases saved profiles and server keys. Sign out before removal if you also want to disconnect a CLI account.
+- Check the destination and text before sending an explanation. Only a local model with explicit image access can receive a single previewed still. AI Models never sends clips or audio. Kamiru API permissions for app-initiated questions about crops are separate. See the [app permission guide](https://github.com/effishen/KamiruCho/blob/main/KAMIRU_API.md).
 
 ## Build
 
