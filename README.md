@@ -1,20 +1,63 @@
 # KamiruCho Intelligence
 
-Search local camera observations, follow a result through time and draft rules in English. The plugin runs without a language model. You can optionally ask a private model for an additional interpretation.
+Search activity, inspect footage, test rules and review alerts in [KamiruCho](https://github.com/effishen/KamiruCho). One signed package includes visual analysis, English questions and rule evaluation. All three work locally without a language model.
 
-## Set up
+## Get started
 
-1. Use [KamiruCho](https://github.com/effishen/KamiruCho) v0.1.0-dev.12 or a compatible later Core. Run `./kamirucho.sh --prepare extensions`.
-2. Open **Plugins → Add**. Review the signed package, install it and select cameras under **Assignments**. Enable **Intelligence** in **Installed**.
-3. For indexed search, enable [Vision](https://github.com/effishen/KamiruCho-Plugin-Vision) for the same cameras. Give frequently used areas distinctive names. [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) supplies playback where available.
+1. Use Core 0.1.0-dev.22 or later. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
+2. Open **Settings → Plugins** as an administrator. Find the signed package under **Discover** or choose the release file under **Add**. Review the publisher and permissions and install it.
+3. Select **Set up Intelligence**. Choose **Local recordings only** or **Include archives**, then **Enable Intelligence**. Under **Intelligence → Coverage**, clear the checkbox for each camera you want to exclude. The same choice applies to live analysis, local recordings, archive searches and rules. New cameras are included automatically.
+4. Use [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) 0.1.0-dev.8 or later for automatic indexing of saved clips. Live analysis and alerts can run independently.
 
-## Ask locally
+The default live sampling rate is one frame per second. A missing or invalid object model leaves change detection available. Choose **Changes only** to switch off object detection. Restart Intelligence in **Settings → Plugins** to pick up a newly prepared model.
+
+## Recording coverage
+
+Open **Intelligence → Coverage** to see how many eligible clips have been sampled. Local and archive counts are separate. You can pause each queue independently, scan for newly available clips and retry failures. An interrupted job resumes at the last completed clip. A full scan may take time, especially with a large catalogue or a network archive.
+
+- Enabling Intelligence starts background analysis of existing and new local recordings on included cameras. It samples roughly once every four seconds on ordinary short clips. A progress reading of 100% means every clip counted in the latest scan was sampled. Short events between samples can be missed.
+- The archive requires separate permission. Including it may read large amounts of data from the archive volume. Turning access off hides archive-only results and stops further archive analysis. This setting leaves the archive files and the recording policy alone.
+- Set the default search period and the retention of live observations, outage history and alerts independently. Both default to 7 days, with choices of 1, 3, 7 and 14 days. Recording observations follow the lifetime of their source clip. A date filter can reach older indexed footage.
+- For finer detail, select **Investigate** on a recording, then **Inspect this clip → Analyse clip**. This samples once per second for the first minute, replacing the automatic samples. You can also choose **Visual search → Reanalyse recordings** and find a group of up to 200 clips. Narrow the interval to reach earlier footage.
+
+## Search
 
 Choose an optional camera, area, date range or reference image. Ask **When was the dog last seen?** or **What changed today?**. Select a timestamp to review coverage. Select a detection before asking **Where did it go?** or **Show me five minutes before that**. Clear the conversation to remove the panel history and reset the search.
 
 Offline parsing recognizes common object, colour, motion, duration and time phrases, ISO dates and 24-hour ranges. Check the interpreted filters above the results. Dates use the browser offset. Set manual bounds across time changes. Results cover sampled observations. A count applies to one sample. A missing detection or a similar appearance cannot establish what happened.
 
-Choose **Draft rule** to turn a request into editable fields. For example, ask to be notified when a person stays in an area on weekdays, then adjust the duration and days. The draft stays inactive. Test it in Automation before activation. A named item can be outside the detector's classes. Try a reference and review the proposed matches.
+Choose **Draft rule** to turn a request into editable fields. For example, ask to be notified when a person stays in an area on weekdays, then adjust the duration and days. The draft stays inactive. Test it in Rules before activation. A named item can be outside the detector's classes. Try a reference and review the proposed matches.
+
+## Visual search
+
+- Select a camera or right-click its picture in Live and choose **Investigate**. Draw a rectangle to save a named area. Filter observations by camera, time, area, colour, class or movement. Select a result to review the original recording when available.
+- **Use as reference** compares a crop with detected regions. You can also choose a detection or select a local JPEG or PNG. The server receives a resized image for this search. The photo stays out of the index.
+- Place numbered cameras on the **Floor plan** and set the direction and field of view manually. **Compare** two results from different cameras. Mark a possible match, confirm it or record that the subjects differ.
+
+The local index stores metadata such as times, bounding boxes, colour features, tracks, change scores and model versions. Core keeps current previews in memory. Protect the index as carefully as the recordings. Saved areas, the sketch and up to 250 reviews persist separately.
+
+The detector recognises [80 object classes](detector.py). Motion, colour and similarity matches can be misleading. A lost track can mean a missed detection. Check each conclusion against the video.
+
+## Rules and alerts
+
+1. Open **Rules → New rule**, use **Create rule** on a live camera or **Review in Rules** on a draft. Give the rule a name and adjust the trigger, camera, hours, duration and action.
+2. Select **Test history**. Check coverage, matches, gaps, suppression and sample alert times. Historical tests have no side effects. A large range is evaluated in batches, up to 14 days per test.
+3. Choose **Save paused** to return later or **Enable rule** to activate it. You need a fresh test if you change the condition or the 15-minute test approval expires.
+
+- **Schedule only** uses server time. Equal start and end times mean all day. An overnight period starts on the selected day and continues into the following morning. Adjacent periods form one continuous event.
+- **Camera offline** monitors incoming video using a shared camera connection. Core waits for the configured grace period before starting any additional continuous timer. History covers monitored intervals only.
+- **Image changes** uses the visual samples of the chosen camera. Select a saved area to restrict matches.
+- **Object present** uses sampled object detections. Use an exact class name and minimum count. To match a stationary appearance instead, save an area in Visual search, select it here and choose **Use current area** when the item is present. You can also supply a local image. A reference replaces the object and colour filters. A reference without an area compares detected regions.
+
+Area coordinates are copied when you select them. Check the area again after moving a camera. Use **Reanalyse recordings** in Visual search to add old area samples. Appearance is approximate and does not prove identity. The timer measures consecutive matching samples. A gap interrupts it. No samples means there is no evidence to evaluate.
+
+## Actions and limits
+
+Local notifications appear under the bell and in **Alerts**. All administrators share the inbox. Opening a timestamp looks for a local recording. For **Trigger recording** or **Notify and record**, first arm the same camera in [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) using Event mode. A recording request needs an available source and storage. Check the resulting clip. A failed request appears in the inbox.
+
+A zero repeat interval sends one action per continuous event. Another action requires an observed end to the condition. Otherwise use 5 to 86,400 seconds. Offline time, service restarts and missing samples do not establish an end. Core keeps the last dispatch time across restarts. The continuous timer starts again with fresh evidence.
+
+Core supports 48 saved rules and up to four active fixed references per camera. History tests cover up to 14 days. Live actions and historical counts may differ with sampling, missed data and recording availability. The action history holds 20–500 items, including read entries. Excluding a camera pauses its rules. Removing the plugin with data retention keeps paused rules. Remove without retention to erase its rules, monitor history and notifications. Recordings have a separate retention policy.
 
 ## Optional model servers
 
@@ -35,4 +78,4 @@ Use Python 3.11 or later and OpenSSL 3.5. See [Extension API 1](https://github.c
 python3 -IB package.py "$KEYS" KamiruCho-Plugin-Intelligence.kcp
 ```
 
-GNU General Public License v3.0 only. See [LICENSE](LICENSE).
+GNU General Public License v3.0 only. See [LICENSE](LICENSE). This plugin uses the [YOLOX model format](https://github.com/Megvii-BaseDetection/YOLOX/tree/main/demo/ONNXRuntime). The upstream project by Megvii is [Apache-2.0 licensed](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE). Weights and external runtimes are obtained separately and retain their own terms.

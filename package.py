@@ -87,7 +87,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         raise SystemExit("Supply a protected key directory and a new output file.")
     try:
-        build(Path(__file__).resolve().parent, ["conversation.py","language.py"], Path(sys.argv[1]), Path(sys.argv[2]))
+        build(Path(__file__).resolve().parent, ["conversation.py", "language.py", "visual.py", "features.py", "detector.py", "rules.py", "conditions.py"], Path(sys.argv[1]), Path(sys.argv[2]))
     except Exception:
         emit("failed check sources, signing keys and output file")
         sys.exit(1)

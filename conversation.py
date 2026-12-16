@@ -54,7 +54,7 @@ def rule(text, cameras, zones, camera, zone, previous, ref):
     if not draft["camera"]:
         note.append("Choose one camera.")
     if zone is None and re.search(r"\b(?:outside|inside|near|area|zone)\b", text):
-        note.append("Choose a saved area or draw it in Vision.")
+        note.append("Choose a saved area or draw one in Areas.")
     if label in ("parcel", "toolbox") and not draft["reference"]:
         note.append("The standard detector lacks this class. Choose a supported class or use a reference and check its matches.")
     if draft["reference"]:

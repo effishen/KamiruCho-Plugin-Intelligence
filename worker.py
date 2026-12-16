@@ -3,13 +3,12 @@ import json
 from pathlib import Path
 import sys
 
-from conversation import answer, clarify, interpret
-
 MANIFEST = json.loads(Path("kamirucho.json").read_text())
 
 
 class Worker:
     def process(self, request):
+        from conversation import answer, clarify, interpret
         op = request["op"]
         if op == "describe":
             self.config = request["config"]
@@ -32,12 +31,25 @@ class Worker:
 
 
 def main():
-    worker = Worker()
+    worker = None
     for line in sys.stdin:
         msg = json.loads(line)
         reply = dict(api=1, ticket=msg.get("ticket"), ok=False)
         try:
             if msg["api"] == 1:
+                if worker is None:
+                    if msg["op"] != "describe":
+                        raise PermissionError
+                    # Core supplies only the signed sources and grants of this
+                    # process. A role cannot be switched by an action request.
+                    if "models.local" in msg["grants"]:
+                        from visual import Vision
+                        worker = Vision()
+                    elif "rules.run" in msg["grants"]:
+                        from rules import Worker as Evaluator
+                        worker = Evaluator()
+                    else:
+                        worker = Worker()
                 reply.update(worker.process(msg))
                 reply["ok"] = True
         except Exception:

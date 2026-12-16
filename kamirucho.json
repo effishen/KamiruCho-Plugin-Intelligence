@@ -2,7 +2,7 @@
   "id": "effishen.intelligence",
   "publisher": "effishen",
   "packageType": "plugin",
-  "version": "0.1.0-dev.1",
+  "version": "0.1.0-dev.2",
   "apiMin": 1,
   "apiMax": 1,
   "platforms": [
@@ -10,28 +10,43 @@
     "linux-aarch64"
   ],
   "dependencies": [
-    "Python 3.11 or later, Bubblewrap and libseccomp",
-    "Vision for local indexed search",
-    "Optional private model server for additional interpretation"
+    "KamiruCho Core 0.1.0-dev.22 or later",
+    "Python 3.11+, Bubblewrap, libseccomp, NumPy and Pillow",
+    "Optional ONNX Runtime and local YOLOX Nano weights for object detection",
+    "Optional Recording 0.1.0-dev.8 or later for automatic clip indexing"
   ],
   "capabilities": [
     "observations.read",
     "rules.propose",
     "model.prompt",
-    "frames.still"
+    "frames.still",
+    "frames.sample",
+    "recordings.analyze",
+    "observations.write",
+    "models.local",
+    "rules.run",
+    "camera.status",
+    "events.notify",
+    "recordings.trigger"
   ],
   "resources": {
-    "memoryMiB": 96,
-    "cpuPercent": 25
+    "memoryMiB": 1536,
+    "cpuPercent": 100
   },
   "entryPoint": "worker.py",
   "configuration": {
     "hours": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 2160,
-      "default": 48,
-      "label": "Default search period (hours)"
+      "minimum": 24,
+      "maximum": 336,
+      "default": 168,
+      "label": "Default search period",
+      "enum": [
+        24,
+        72,
+        168,
+        336
+      ]
     },
     "similarity": {
       "type": "integer",
@@ -46,11 +61,79 @@
       "maximum": 30,
       "default": 12,
       "label": "Results per answer"
+    },
+    "sampling": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4,
+      "default": 1,
+      "label": "Samples per second per camera"
+    },
+    "detector": {
+      "type": "string",
+      "enum": [
+        "Automatic",
+        "Changes only"
+      ],
+      "default": "Automatic",
+      "label": "Object detection"
+    },
+    "interval": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60,
+      "default": 5,
+      "label": "Object refresh interval (seconds)"
+    },
+    "confidence": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 95,
+      "default": 35,
+      "label": "Minimum object confidence (%)"
+    },
+    "sensitivity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 6,
+      "label": "Motion sensitivity"
+    },
+    "days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 14,
+      "default": 7,
+      "label": "Live observations and alert history",
+      "enum": [
+        1,
+        3,
+        7,
+        14
+      ]
+    },
+    "history": {
+      "type": "integer",
+      "minimum": 20,
+      "maximum": 500,
+      "default": 150,
+      "label": "Local notifications and action history"
+    },
+    "grace": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 180,
+      "default": 15,
+      "label": "Offline grace period (seconds)"
     }
   },
   "gui": [
     {
       "view": "page",
+      "label": "Intelligence"
+    },
+    {
+      "view": "overlay",
       "label": "Intelligence"
     }
   ],
