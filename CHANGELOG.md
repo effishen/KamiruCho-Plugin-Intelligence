@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.4 · Development preview
+
+- Find a numbered camera by its registered name, including common abbreviations, leading zeros and number words. Ask for clarification when the number is unavailable, ambiguous or conflicts with the selected camera.
+- Interpret questions about visitors as person searches. Explain when a location has no saved area and when a question calls for personal identification.
+- Recognise “1st” in requests for the earliest sighting. Keep clock times, durations and floor numbers separate from camera numbers and result order.
+
 ## 0.1.0-dev.3 · Development preview
 
 - Update to KamiruCho Core 0.1.0-dev.24 before installing this version. No new permissions are needed.

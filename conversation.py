@@ -1,6 +1,6 @@
 """Produce explicit queries and proposals. A question never changes a rule."""
 import re
-from language import (CLOCK, SINGULAR, amount, contains, current_time, date_limits, day_bits, normalize,
+from language import (CLOCK, LOCATION, SINGULAR, amount, camera_names, contains, current_time, date_limits, day_bits, normalize,
                       ordering, subject, target, time_range, without_locations)
 
 
@@ -69,6 +69,8 @@ def unsupported(text, reference):
         return "Choose a date or a single time range, such as yesterday from 18:00 to 21:00."
     if re.search(r"\b(?:empty|absent|absence|nobody|no one|without|not|no (?:person|people|one|cars?)|unoccupied)\b", text):
         return "A missed detection can’t prove an area was empty. Search for sightings or movement and check the recording."
+    if re.search(r"\b(?:did|do|will) i (?:(?:first|last) )?(?:walk|come|enter|pass|leave|return|arrive|get home)\b", text):
+        return "I can’t determine which person is you. Search for people and review the recordings."
     if re.search(r"\b(?:my|our) (?:son|daughter|wife|husband|mother|father|mum|mom|dad|family|friend|neighbou?r)\b", text):
         return "I can find people but can’t recognise family members or identify individuals. Ask for a person and review the clips."
     if re.search(r"\b(?:how many times|number of times|how often|(?:how many|count) (?:different |distinct |unique )?(?:visits|trips|entries|exits|deliveries))\b", text):
@@ -92,6 +94,10 @@ def interpret(request, prefs):
     anchor, draft = old.get("anchor"), old.get("draft")
     if not cameras:
         return clarify("Assign a camera to Intelligence first.")
+    try:
+        text = camera_names(text, cameras, zones)
+    except ValueError:
+        return clarify("Choose one assigned camera or use its exact name. I couldn’t match the number to a single camera.")
     who, zone, problem = target(text, cameras, zones, request.get("camera"), request.get("zone"))
     if problem:
         return clarify(problem)
@@ -137,7 +143,7 @@ def interpret(request, prefs):
         return clarify("Use one date or time range. Include am or pm, or use a 24-hour time like 18:30.")
     if start < 0 or start >= end:
         return clarify("Select an interval in the past with the end after the start.")
-    label, color = subject(text, cameras, zone)
+    label, color = subject(LOCATION.sub(" ", text) if not zone else text, cameras, zone)
     state = ""
     for verb, variants in [("appeared", "appeared appear arrived arrive entered enter"), ("moved", "moved move"), ("lost", "lost disappeared disappear vanished vanish leave left")]:
         if any(contains(phrase, s) for s in variants.split()):
@@ -159,7 +165,7 @@ def interpret(request, prefs):
         label, color = anchor.get("label", ""), color or anchor.get("color", "")
         if not who:
             who = anchor["camera"]
-    if contains(phrase, "who") and not label:
+    if contains(phrase, "who") and label not in SINGULAR.values() and not ref:
         label = "person"
     if contains(phrase, "who") and label == "person":
         tip = "I can show person detections but can’t identify anyone."
@@ -172,8 +178,7 @@ def interpret(request, prefs):
         return clarify("Use a shorter label.")
     if current_time(phrase) and not trail:
         start = max(start, request["now"] - 15000)
-    if not zone and not trail and re.search(
-            r"\b(?:inside|outside|at|on|near|in) (?:the |my )?(?:front |back |side |first |second )?(?:garden|yard|door|porch|gate|driveway|kitchen|hallway|garage|room|lobby|entrance|office|stairs|window|floor)\b", phrase):
+    if not zone and not trail and LOCATION.search(phrase):
         tip = (tip + " No saved area matched this location. Results cover the whole image.").strip()
     if label == "person" and re.search(r"\b(?:walk(?:s|ed|ing)?|pass(?:es|ed|ing)?|came by)\b", phrase):
         tip = (tip + " Check the recording for movement. A person detection cannot confirm a path.").strip()

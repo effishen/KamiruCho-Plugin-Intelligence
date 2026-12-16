@@ -30,6 +30,10 @@ Choose an optional camera, area, date range or reference image. The default sear
 - **When was the dog last seen?** searches indexed recordings from the end of the period. Select **Earlier samples** to continue backward.
 - **Show people between 7 pm and 8 pm yesterday** searches both recorded and live observations. A live observation may have no saved clip.
 
+Use the registered name or the camera selector. For a uniquely named **Camera 12**, you can also say **cam12**, **camera twelve** or **camera #12**. Numbered Kamiru names work the same way. The number comes from the name and stays the same when you rearrange Live. If a number matches several cameras or none, choose a camera by name.
+
+**Who was at the front door?** looks for people. A matching saved area narrows the search. Without one, check the whole-image notice and choose a camera or draw an area. The built-in detector cannot identify people.
+
 The answer shows the matching camera and local time. Select **Open recording** to review the sample or **Edit question** to refine the search. The earliest detection depends on the search period, camera selection, recording availability, archive permission and indexing progress. Check **Coverage** if earlier recordings are still being processed.
 
 Select a detection before asking **Where did it go?** or **Show me five minutes before that**. Clear the conversation to remove the panel history and reset the search.

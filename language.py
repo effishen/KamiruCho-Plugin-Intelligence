@@ -55,6 +55,52 @@ CLOCK = r"\b(?:(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*[ap]m)?|(?:0?[1-9]|1[0-2])\s*[ap]
 PERIOD = r"\b(?:last|past|within|previous)\s+(?:(?:\d{1,6}|" + "|".join(NUMBERS) + r")\s+)?(?:second|minute|hour|day)s?\b"
 
 
+# A camera number identifies a name, never a row, tile or registration order.
+# Exclude adjacent clock times and durations ("on camera 5 minutes ago").
+NUMBER = r"(?:[0-9]+|" + "|".join(COUNTS) + r")"
+UNIT_OR_TIME = r"(?!:\d|\s*(?:[ap]\.?m\.?|s|m|h|secs?|mins?|hrs?|seconds?|minutes?|hours?|days?|weeks?)\b)"
+CAMERA_NUMBER = re.compile(
+    r"(?<!\w)(?:kamiru|camera|cam)s?[\s_#‐‑–—-]*(?:(?:number|no\.?)\s*)?("
+    + NUMBER + r")\b" + UNIT_OR_TIME)
+MORE_NUMBERS = re.compile(
+    r"\s*(?:and|or|through|to|[,&/+‐‑–—-])\s*#?" + NUMBER + r"\b" + UNIT_OR_TIME)
+LOCATION = re.compile(
+    r"\b(?:inside|outside|at|on|near|in|by|past|through|to|from|beside) (?:the |my )?"
+    r"(?:front |back |side |first |second )?(?:garden|yard|door|porch|gate|driveway|kitchen|hallway|garage|room|lobby|entrance|office|stairs|window|floor)\b")
+
+
+def camera_names(text, cameras, zones):
+    """Expand a unique camera shorthand before removing locations from a question."""
+    if not CAMERA_NUMBER.search(text):
+        return text
+
+    def number(token):
+        return int(token) if token.isdecimal() else NUMBERS[token]
+
+    assigned = {}
+    explicit = []
+    for item in [*cameras, *zones]:
+        name = item["name"].lower()
+        explicit.extend(m.span() for m in re.finditer(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text))
+    for camera in cameras:
+        name = camera["name"].lower()
+        match = CAMERA_NUMBER.fullmatch(name)
+        if match:
+            assigned.setdefault(number(match[1]), []).append(name)
+
+    def expand(match):
+        if MORE_NUMBERS.match(text, match.end()):
+            raise ValueError("multiple cameras")
+        if any(a <= match.start() and match.end() <= b for a, b in explicit):
+            return match[0]
+        names = assigned.get(number(match[1]), [])
+        if len(names) != 1:
+            raise ValueError("unclear camera")
+        return names[0]
+
+    return CAMERA_NUMBER.sub(expand, text)
+
+
 def normalize(text):
     text = " ".join(text.lower().replace("’", "'").split())
     text = re.sub(r"(?<![a-z])([ap])\.m\.?(?=\s|[?!,]|$)", r"\1m", text)
@@ -62,6 +108,7 @@ def normalize(text):
                   lambda m: m[1] + " " + {"s": "seconds", "m": "minutes", "h": "hours"}[m[2][0]], text)
     text = re.sub(r"\b(secs?|mins?|hrs?)\b",
                   lambda m: {"s": "seconds", "m": "minutes", "h": "hours"}[m[1][0]], text)
+    text = re.sub(r"\b1st\b", "first", text)
     text = re.sub(r"\bpast (?:one |a )?week\b", "past 7 days", text)
     # In "between 7 and 9pm", the final suffix applies to both hours.
     return re.sub(r"\b(between|from) (0?[1-9]|1[0-2]) (and|to) (\d{1,2}(?::\d\d)?\s*([ap]m))\b",
