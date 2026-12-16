@@ -140,6 +140,14 @@ def interpret(request, prefs):
         return clarify("I can search for recorded lighting changes. I can’t operate the lights.")
     if light and (proposing or editing):
         return clarify("Lighting changes are available in recording searches. Light rules are not supported.")
+    if light and re.search(r"\b(?:how long|how many times|how often|number of times|count)\b", phrase):
+        return clarify("Several cameras can see one change in brightness. I can’t count switches or measure how long lights stayed on. Try “Show lighting changes”.")
+    if light and re.search(
+            r"\b(?:is|are|was|were) (?:(?:the|our|my|a|all|both) )?(?:(?!switching |turning )\w+ ){0,2}(?:lights?|lamps?) "
+            r"(?:(?:still|already|ever) )?(?:on|off|out)\b(?! (?:cam(?:era)?|kamiru))", phrase):
+        return clarify("A camera can show a change in brightness. I can’t confirm a switch position. Try “When did the lights turn on?”")
+    if light and re.search(r"\bthat (?:day|morning|afternoon|evening|night)\b", phrase):
+        return clarify("Which date should I search for lighting changes? Include the date in the question or use “last night”.")
     if proposing or editing:
         return rule(text, cameras, zones, who, zone, draft if editing else None, ref)
     trail = re.search(r"\b(?:where did (?:it|they|he|she) go|what happened next|follow (?:it|them)|where else|what about (?:it|them))\b", text)
