@@ -1,13 +1,13 @@
 # KamiruCho Intelligence
 
-Search activity, inspect footage, test rules and review alerts in [KamiruCho](https://github.com/effishen/KamiruCho). One signed package includes visual analysis, English questions and rule evaluation. All three work locally without a language model.
+Search activity, inspect footage, test rules and review alerts in [KamiruCho](https://github.com/effishen/KamiruCho). One package includes visual analysis, English questions and rule evaluation. All three work locally without a language model.
 
 ## Get started
 
-1. Update Core to 0.1.0-dev.26 or later before installing this version. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
-2. Open **Settings → Plugins** as an administrator. Find the signed package under **Discover** or choose the release file under **Add**. Review the publisher and permissions and install it.
+1. Update Core to 0.1.0-dev.30 or later before installing this version. In the workspace run `./kamirucho.sh --prepare motion` for change analysis, or `./kamirucho.sh --prepare vision` to include object detection. The latter installs ONNX Runtime and downloads the pinned [YOLOX Nano model](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0).
+2. Open **Settings → Plugins** as an administrator. Find the package under **Discover** or choose the release file under **Add**. Review the source and permissions and install it.
 3. Select **Set up Intelligence**. Choose **Local recordings only** or **Include archives**, then **Enable Intelligence**. Under **Intelligence → Coverage**, clear the checkbox for each camera you want to exclude. The same choice applies to live analysis, local recordings, archive searches and rules. New cameras are included automatically.
-4. Use [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) 0.1.0-dev.8 or later for automatic indexing of saved clips. Live analysis and alerts can run independently.
+4. Use [Recording](https://github.com/effishen/KamiruCho-Plugin-Recording) 0.1.0-dev.11 or later for automatic indexing of saved clips. Live analysis and alerts can run independently.
 
 The default live sampling rate is one frame per second. A missing or invalid object model leaves change detection available. Choose **Changes only** to switch off object detection. Restart Intelligence in **Settings → Plugins** to pick up a newly prepared model.
 
@@ -91,10 +91,12 @@ With [KamiruCho Core 0.1.0-dev.26 or later](https://github.com/effishen/KamiruCh
 
 ## Build
 
-Use Python 3.11 or later and OpenSSL 3.5. See [Extension API 1](https://github.com/effishen/KamiruCho/blob/main/EXTENSIONS.md) for signing keys and package limits.
+Use Python 3.11 or later from a clean checkout. The output file must be new.
 
 ```sh
-python3 -IB package.py "$KEYS" KamiruCho-Plugin-Intelligence.kcp
+python3 -IB package.py KamiruCho-Plugin-Intelligence.kcp
 ```
+
+The builder reports the file SHA-256 for comparison with the release asset. Only install packages from sources you trust. A checksum detects corruption and cannot identify the publisher. See [Extension API 1](https://github.com/effishen/KamiruCho/blob/main/EXTENSIONS.md).
 
 GNU General Public License v3.0 only. See [LICENSE](LICENSE). This plugin uses the [YOLOX model format](https://github.com/Megvii-BaseDetection/YOLOX/tree/main/demo/ONNXRuntime). The upstream project by Megvii is [Apache-2.0 licensed](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE). Weights and external runtimes are obtained separately and retain their own terms.

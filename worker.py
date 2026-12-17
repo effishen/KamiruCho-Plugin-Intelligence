@@ -40,7 +40,7 @@ def main():
                 if worker is None:
                     if msg["op"] != "describe":
                         raise PermissionError
-                    # Core supplies only the signed sources and grants of this
+                    # Core supplies only the approved sources and grants of this
                     # process. A role cannot be switched by an action request.
                     if "models.local" in msg["grants"]:
                         from visual import Vision

@@ -6,9 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import tempfile
 import time
 
 
@@ -46,48 +44,27 @@ def sources(root, modules):
     return payload
 
 
-def openssl(*args):
-    return subprocess.check_output(["openssl", *args], stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=15)
-
-
-def encode(data):
-    return base64.b64encode(data).decode("ascii")
-
-
-def build(root, modules, keys, output):
+def build(root, modules, output):
     payload = sources(root, modules)
-    emit("checked sha256=" + hashlib.sha256(payload).hexdigest())
-    if not keys and not output:
+    digest = hashlib.sha256(payload).hexdigest()
+    emit("checked payload sha256=" + digest)
+    if output is None:
         return
-    public = {}
-    envelope = {"payload": encode(payload), "signer": public}
-    fingerprint = hashlib.sha256()
-    with tempfile.NamedTemporaryFile(dir=output.parent) as tmp:
-        tmp.write(payload)
-        tmp.flush()
-        for algorithm in ("ed25519", "mldsa65"):
-            key = keys / f"publisher-{algorithm}.key"
-            if key.is_symlink() or not key.is_file() or key.stat().st_mode & 0o077:
-                raise ValueError("protected key required")
-            raw = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
-            fingerprint.update(raw)
-            public[algorithm] = encode(raw)
-            signature = openssl("pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", tmp.name)
-            envelope[algorithm] = encode(signature)
+    envelope = {"payload": base64.b64encode(payload).decode("ascii"), "sha256": digest}
     data = json.dumps(envelope, separators=(",", ":")).encode()
     if len(data) > 524288:
         raise ValueError("size")
     with output.open("xb") as dst:
         dst.write(data)
-    emit("signed publisher=" + fingerprint.hexdigest())
+    emit("created file sha256=" + hashlib.sha256(data).hexdigest())
 
 
 if __name__ == "__main__":
     os.umask(0o077)
-    if len(sys.argv) != 3:
-        raise SystemExit("Supply a protected key directory and a new output file.")
+    if len(sys.argv) != 2:
+        raise SystemExit("Supply a new output file.")
     try:
-        build(Path(__file__).resolve().parent, ["conversation.py", "language.py", "visual.py", "features.py", "detector.py", "rules.py", "conditions.py"], Path(sys.argv[1]), Path(sys.argv[2]))
+        build(Path(__file__).resolve().parent, ["conversation.py", "language.py", "visual.py", "features.py", "detector.py", "rules.py", "conditions.py"], Path(sys.argv[1]))
     except Exception:
-        emit("failed check sources, signing keys and output file")
+        emit("failed check sources, manifest and new output file")
         sys.exit(1)
